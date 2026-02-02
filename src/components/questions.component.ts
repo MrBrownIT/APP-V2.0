@@ -1,5 +1,5 @@
 
-import { Component, inject, signal, ViewChild, ElementRef } from '@angular/core';
+import { Component, inject, signal, ViewChild, ElementRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -26,22 +26,41 @@ import { Question } from '../models/types';
         </div>
       </header>
 
+      <!-- Mini Search in Memory -->
+      <div class="bg-white rounded-2xl border border-gray-100 p-2 flex items-center shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+        <i class="fas fa-filter ml-3 text-gray-300 text-xs"></i>
+        <input 
+          [ngModel]="filterQuery()"
+          (ngModelChange)="filterQuery.set($event)"
+          placeholder="Filtra lista locale..." 
+          class="w-full bg-transparent border-none focus:ring-0 py-2 px-3 text-sm outline-none"
+        >
+      </div>
+
       <div class="space-y-4">
-        @for (q of store.questions(); track q.id) {
-          <div (click)="openEditModal(q)" class="bg-white rounded-[24px] p-5 shadow-sm border border-gray-100 active:scale-95 transition-all cursor-pointer group">
+        @for (q of displayedQuestions(); track q.id) {
+          <div (click)="openEditModal(q)" class="bg-white rounded-[24px] p-6 shadow-sm border border-gray-100 active:scale-95 transition-all cursor-pointer group">
             <div class="flex justify-between items-start gap-3">
               <p class="text-[15px] font-bold text-gray-900 leading-snug group-hover:text-blue-600 transition-colors">{{ q.text }}</p>
               <i class="fas fa-edit text-gray-200 text-xs group-hover:text-blue-300"></i>
             </div>
             @if (q.answer) {
-              <p class="mt-2 text-[13px] text-gray-400 line-clamp-1 italic">{{ q.answer }}</p>
+              <p class="mt-2 text-[13px] text-gray-400 line-clamp-2 leading-relaxed italic">
+                {{ stripMarkdown(q.answer) }}
+              </p>
             }
           </div>
         } @empty {
-          <div class="text-center py-32 opacity-30">
+          <div class="text-center py-32 opacity-20">
             <i class="fas fa-database text-6xl mb-4"></i>
-            <p class="font-bold">Memoria vuota</p>
+            <p class="font-bold">Nessun elemento trovato</p>
           </div>
+        }
+
+        @if (hasMore() && !filterQuery()) {
+          <button (click)="loadMore()" class="w-full py-5 bg-white border border-gray-100 text-gray-400 rounded-2xl text-[10px] font-black uppercase tracking-widest active:bg-gray-50 transition-all shadow-sm">
+            Mostra altri 50 risultati
+          </button>
         }
       </div>
 
@@ -82,7 +101,6 @@ import { Question } from '../models/types';
             </div>
 
             <div class="flex-1 overflow-y-auto px-4 space-y-6 pb-6" [class.max-w-5xl]="isFullScreen()" [class.mx-auto]="isFullScreen()" [class.w-full]="isFullScreen()">
-              <!-- Domanda -->
               <div class="space-y-2">
                 <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Domanda principale</label>
                 <input 
@@ -93,23 +111,21 @@ import { Question } from '../models/types';
                 >
               </div>
 
-              <!-- Toolbar & Risposta -->
               <div class="space-y-2 flex-1 flex flex-col">
                 <div class="flex items-center justify-between">
                   <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Risposta / Contenuto</label>
-                  <!-- Toolbar Solo da PC o in FullScreen -->
                   <div class="flex gap-1 bg-gray-100 p-1 rounded-lg">
-                    <button (click)="applyFormat('bold')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all" title="Grassetto">
+                    <button (click)="applyFormat('bold')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all">
                       <i class="fas fa-bold"></i>
                     </button>
-                    <button (click)="applyFormat('italic')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all" title="Corsivo">
+                    <button (click)="applyFormat('italic')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all">
                       <i class="fas fa-italic"></i>
                     </button>
-                    <button (click)="applyFormat('list')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all" title="Lista">
+                    <button (click)="applyFormat('list')" class="w-8 h-8 rounded-md hover:bg-white flex items-center justify-center text-xs text-gray-600 shadow-sm transition-all">
                       <i class="fas fa-list-ul"></i>
                     </button>
                     <div class="w-px h-4 bg-gray-300 mx-1 self-center"></div>
-                    <button (click)="tempAnswer = ''" class="w-8 h-8 rounded-md hover:bg-red-50 hover:text-red-500 flex items-center justify-center text-xs text-gray-400 transition-all" title="Pulisci tutto">
+                    <button (click)="tempAnswer = ''" class="w-8 h-8 rounded-md hover:bg-red-50 hover:text-red-500 flex items-center justify-center text-xs text-gray-400 transition-all">
                       <i class="fas fa-trash-alt"></i>
                     </button>
                   </div>
@@ -126,7 +142,6 @@ import { Question } from '../models/types';
               </div>
             </div>
 
-            <!-- Footer Azioni -->
             <div class="p-6 border-t border-gray-100 bg-white flex flex-col md:flex-row gap-4 safe-bottom" [class.max-w-5xl]="isFullScreen()" [class.mx-auto]="isFullScreen()" [class.w-full]="isFullScreen()">
               @if (editingQuestion()) {
                 <button (click)="deleteCurrent()" class="order-3 md:order-1 px-6 py-4 text-red-500 font-bold text-xs uppercase tracking-widest hover:bg-red-50 rounded-2xl transition-colors">
@@ -147,19 +162,54 @@ import { Question } from '../models/types';
 })
 export class QuestionsComponent {
   store = inject(StoreService);
-  
   @ViewChild('answerArea') answerArea?: ElementRef<HTMLTextAreaElement>;
 
   showEditor = signal(false);
   isFullScreen = signal(false);
   editingQuestion = signal<Question | null>(null);
   
+  filterQuery = signal('');
+  displayLimit = signal(50);
+
   tempText = '';
   tempAnswer = '';
 
-  // Utility per rilevare PC/Tablet
-  isPc() {
-    return window.innerWidth >= 768;
+  displayedQuestions = computed(() => {
+    const questions = this.store.questions();
+    const query = this.filterQuery().toLowerCase().trim();
+    
+    if (query) {
+      // Filtraggio ottimizzato
+      return questions.filter(q => {
+        const textMatch = typeof q.text === 'string' && q.text.toLowerCase().includes(query);
+        const answerMatch = typeof q.answer === 'string' && q.answer.toLowerCase().includes(query);
+        return textMatch || answerMatch;
+      }
+      ).slice(0, 100); // Mostra più risultati se filtrati
+    }
+    
+    return questions.slice(0, this.displayLimit());
+  });
+
+  hasMore = computed(() => {
+    return this.store.questionCount() > this.displayLimit();
+  });
+
+  loadMore() {
+    this.displayLimit.update(l => l + 50);
+  }
+
+  isPc() { return window.innerWidth >= 768; }
+
+  // Utility per mostrare anteprime pulite nella lista
+  stripMarkdown(text: string): string {
+    if (typeof text !== 'string') return '';
+    return text
+      .replace(/\*\*/g, '')
+      .replace(/\*/g, '')
+      .replace(/- /g, '• ')
+      .replace(/\n/g, ' ')
+      .trim();
   }
 
   handleFileImport(event: any) {
@@ -178,7 +228,6 @@ export class QuestionsComponent {
     this.editingQuestion.set(null);
     this.tempText = '';
     this.tempAnswer = '';
-    this.isFullScreen.set(false);
     this.showEditor.set(true);
   }
 
@@ -186,7 +235,6 @@ export class QuestionsComponent {
     this.editingQuestion.set(q);
     this.tempText = q.text;
     this.tempAnswer = q.answer || '';
-    this.isFullScreen.set(false);
     this.showEditor.set(true);
   }
 
@@ -195,9 +243,7 @@ export class QuestionsComponent {
     this.isFullScreen.set(false);
   }
 
-  toggleFullScreen() {
-    this.isFullScreen.update(v => !v);
-  }
+  toggleFullScreen() { this.isFullScreen.update(v => !v); }
 
   applyFormat(type: 'bold' | 'italic' | 'list') {
     if (!this.answerArea) return;
@@ -205,29 +251,26 @@ export class QuestionsComponent {
     const start = el.selectionStart;
     const end = el.selectionEnd;
     const selectedText = this.tempAnswer.substring(start, end);
-    
     let before = this.tempAnswer.substring(0, start);
     let after = this.tempAnswer.substring(end);
     let newText = '';
+    let cursorOffset = 0;
 
     switch(type) {
-      case 'bold':
-        newText = `**${selectedText || 'testo'}**`;
-        break;
-      case 'italic':
-        newText = `*${selectedText || 'testo'}*`;
-        break;
-      case 'list':
-        newText = `\n- ${selectedText || 'elemento'}`;
+      case 'bold': newText = `**${selectedText}**`; cursorOffset = selectedText ? newText.length : 2; break;
+      case 'italic': newText = `*${selectedText}*`; cursorOffset = selectedText ? newText.length : 1; break;
+      case 'list': 
+        const lines = selectedText.split('\n');
+        newText = lines.map(line => `- ${line}`).join('\n');
+        if (before.length > 0 && !before.endsWith('\n')) newText = '\n' + newText;
+        cursorOffset = newText.length;
         break;
     }
-
     this.tempAnswer = before + newText + after;
-    
-    // Ripristina focus e selezione
     setTimeout(() => {
       el.focus();
-      el.setSelectionRange(start + newText.length, start + newText.length);
+      const newPos = start + cursorOffset;
+      el.setSelectionRange(newPos, newPos);
     }, 0);
   }
 
@@ -248,7 +291,7 @@ export class QuestionsComponent {
 
   deleteCurrent() {
     const q = this.editingQuestion();
-    if (q && confirm('Eliminare definitivamente questa voce dalla memoria?')) {
+    if (q && confirm('Eliminare definitivamente questa voce?')) {
       this.store.removeQuestion(q.id);
       this.closeEditor();
     }

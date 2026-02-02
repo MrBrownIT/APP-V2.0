@@ -26,7 +26,12 @@ export class StoreService {
     }
 
     effect(() => {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state()));
+      try {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state()));
+      } catch (e) {
+        console.error('LocalStorage Pieno! Impossibile salvare altri dati.', e);
+        alert('Attenzione: La memoria del browser è quasi piena. Alcuni dati potrebbero non essere salvati correttamente.');
+      }
     });
   }
 
@@ -92,7 +97,11 @@ export class StoreService {
     try {
       const parsed = typeof data === 'string' ? JSON.parse(data) : data;
       if (parsed.questions) {
-         this.state.update(s => ({ ...s, questions: [...s.questions, ...parsed.questions] }));
+         // Evita duplicati durante l'import basandosi sul testo della domanda
+         const currentTexts = new Set(this.state().questions.map(q => q.text));
+         const newQuestions = parsed.questions.filter((q: any) => !currentTexts.has(q.text));
+         
+         this.state.update(s => ({ ...s, questions: [...s.questions, ...newQuestions] }));
       }
     } catch (e) { 
       console.error('Import fallito', e); 
