@@ -39,6 +39,8 @@ export class StoreService {
   questions = computed(() => this.state().questions);
   questionCount = computed(() => this.state().questions.length);
   fontSize = computed(() => this.state().settings.fontSize);
+  pendingQuestionsCount = computed(() => this.state().questions.filter(q => q.status === 'pending').length);
+  answeredQuestionsCount = computed(() => this.state().questions.filter(q => q.status === 'answered').length);
 
   setFontSize(size: number) {
     this.state.update(s => ({ ...s, settings: { ...s.settings, fontSize: size } }));
