@@ -15,6 +15,24 @@ import { PdfService } from '../services/pdf.service';
         <p class="text-gray-500 font-medium">Configurazione e Sincronizzazione</p>
       </header>
 
+      <!-- Stato Memoria -->
+      <section class="bg-white rounded-[32px] p-7 shadow-sm border border-gray-100 space-y-5">
+        <h3 class="font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-chart-pie text-green-500"></i>
+          Stato Memoria
+        </h3>
+        <div class="flex gap-4">
+          <div class="flex-1 bg-orange-50 p-4 rounded-2xl text-center">
+            <p class="text-3xl font-black text-orange-500">{{ store.pendingQuestionsCount() }}</p>
+            <p class="text-[10px] font-bold text-orange-400 uppercase tracking-wider mt-1">Senza Risposta</p>
+          </div>
+          <div class="flex-1 bg-green-50 p-4 rounded-2xl text-center">
+            <p class="text-3xl font-black text-green-600">{{ store.answeredQuestionsCount() }}</p>
+            <p class="text-[10px] font-bold text-green-500 uppercase tracking-wider mt-1">Con Risposta</p>
+          </div>
+        </div>
+      </section>
+
       <!-- Regolazione Font -->
       <section class="bg-white rounded-[32px] p-7 shadow-sm border border-gray-100 space-y-6">
         <div class="flex items-center justify-between">
