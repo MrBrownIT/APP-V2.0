@@ -28,34 +28,56 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         }
       </div>
 
-      <!-- Fixed Search Bar Area -->
-      <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-20 bg-transparent">
-        <div class="p-5 pb-24 relative">
+      <!-- Full Screen Suggestions Panel -->
+      @if (showSuggestions()) {
+        <div class="fixed inset-0 bg-white z-10 flex flex-col animate-in fade-in">
           
-          <!-- Suggestions Popup -->
-          @if (showSuggestions() && filteredQuestions().length > 0) {
-            <div class="absolute bottom-full left-5 right-5 mb-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-10 overflow-hidden animate-in fade-in slide-in-from-bottom-2 max-h-60 overflow-y-auto">
+          <!-- Suggestions Header -->
+          <header class="p-5 pt-12 flex items-center justify-between border-b border-gray-100 shrink-0">
+            <div class="flex items-center gap-3">
+              <i class="fas fa-search text-gray-400"></i>
+              <h2 class="font-bold text-gray-800">Risultati Ricerca</h2>
+            </div>
+            <button (click)="clearSearch()" title="Chiudi Ricerca" class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center active:scale-90 transition-all">
+              <i class="fas fa-times text-gray-600"></i>
+            </button>
+          </header>
+
+          <!-- Suggestions List (Scrollable) -->
+          <div class="flex-1 overflow-y-auto pb-40">
+            @if (isSearching()) {
+              <div class="p-16 text-center text-gray-300">
+                <i class="fas fa-circle-notch fa-spin text-3xl"></i>
+              </div>
+            } @else if (filteredQuestions().length > 0) {
               @for (q of filteredQuestions(); track q.id) {
                 <button 
                   (click)="selectQuestion(q)"
                   class="w-full text-left px-5 py-4 hover:bg-blue-50/50 border-b border-gray-50 last:border-0 flex flex-col gap-1 group active:bg-blue-100 transition-colors"
                 >
-                  <p class="text-[15px] font-bold text-gray-800 truncate">{{ q.text }}</p>
+                  <p class="text-[15px] font-bold text-gray-800">{{ q.text }}</p>
                   @if (q.answer) {
-                    <p class="text-[12px] text-gray-400 line-clamp-1 italic font-medium">
+                    <p class="text-[12px] text-gray-400 line-clamp-2 italic font-medium">
                       {{ stripMarkdown(q.answer) }}
                     </p>
                   }
                 </button>
               }
-            </div>
-          } @else if (showSuggestions() && displayQuery().length > 1 && !isSearching()) {
-            <div class="absolute bottom-full left-5 right-5 mb-2 bg-white rounded-2xl shadow-lg border border-gray-100 z-10 p-8 text-center">
-              <i class="fas fa-search-minus text-gray-200 text-2xl mb-2"></i>
-              <p class="text-sm font-bold text-gray-400">Nessun risultato per "{{ displayQuery() }}"</p>
-            </div>
-          }
+            } @else if (displayQuery().length > 1) {
+              <div class="p-16 text-center text-gray-400">
+                <i class="fas fa-search-minus text-gray-200 text-4xl mb-4"></i>
+                <p class="font-bold">Nessun risultato trovato per</p>
+                <p class="font-mono text-gray-600 bg-gray-100 rounded-md p-2 inline-block mt-2 text-sm">{{ displayQuery() }}</p>
+              </div>
+            }
+          </div>
 
+        </div>
+      }
+
+      <!-- Fixed Search Bar Area -->
+      <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-20 bg-transparent">
+        <div class="p-5 pb-24 relative">
           <!-- Search Input Bar -->
           <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-1 flex items-center transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
             <i class="fas fa-search ml-4 text-gray-300"></i>
@@ -71,11 +93,6 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
               <button (click)="clearSearch()" class="p-2 mr-2 text-gray-300 active:scale-90 transition-transform">
                 <i class="fas fa-times-circle"></i>
               </button>
-            }
-             @if (isSearching()) {
-              <div class="absolute right-12 top-1/2 -translate-y-1/2">
-                <i class="fas fa-circle-notch fa-spin text-blue-500"></i>
-              </div>
             }
           </div>
         </div>
