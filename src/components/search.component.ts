@@ -129,6 +129,7 @@ export class SearchComponent implements OnDestroy {
   constructor() {
     afterNextRender(() => {
       // Per una migliore UX, il focus è immediato all'avvio della schermata.
+      // Su iOS questo potrebbe non funzionare a causa delle restrizioni del browser.
       this.searchInput().nativeElement.focus();
     });
   }
@@ -184,8 +185,11 @@ export class SearchComponent implements OnDestroy {
   
   closeFullScreen() {
     this.selectedQuestion.set(null);
-    // Un piccolo ritardo per assicurarsi che l'input sia visibile prima del focus
-    setTimeout(() => this.searchInput().nativeElement.focus(), 50);
+    // Usiamo afterNextRender per eseguire il focus DOPO che Angular ha aggiornato il DOM.
+    // È l'approccio più corretto e robusto, anche se iOS potrebbe comunque bloccarlo.
+    afterNextRender(() => {
+      this.searchInput().nativeElement.focus();
+    });
   }
 
   stripMarkdown(text: string): string {
