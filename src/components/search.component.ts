@@ -12,7 +12,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
   template: `
     <div class="min-h-screen">
       <!-- Scrollable content area -->
-      <div class="px-5 pt-12 pb-40">
+      <div class="px-5 pt-12 pb-48">
         <header>
           <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Cerca</h1>
           <p class="text-gray-500 font-medium">Trova risposte tra {{ store.questionCount() }} voci</p>
@@ -44,7 +44,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
           </header>
 
           <!-- Suggestions List (Scrollable) -->
-          <div class="flex-1 overflow-y-auto pb-40">
+          <div class="flex-1 overflow-y-auto pb-48">
             @if (isSearching()) {
               <div class="p-16 text-center text-gray-300">
                 <i class="fas fa-circle-notch fa-spin text-3xl"></i>
