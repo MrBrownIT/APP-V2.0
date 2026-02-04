@@ -10,58 +10,75 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
   selector: 'app-search',
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="px-5 pt-12 pb-24 space-y-6 max-w-md mx-auto min-h-screen">
-      <header>
-        <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Cerca</h1>
-        <p class="text-gray-500 font-medium">Trova risposte tra {{ store.questionCount() }} voci</p>
-      </header>
-      
-      <div class="relative">
-        <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-1 flex items-center transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
-          <i class="fas fa-search ml-4 text-gray-300"></i>
-          <input 
-            #searchInput
-            type="text" 
-            [ngModel]="displayQuery()" 
-            (ngModelChange)="onQueryInput($event)"
-            placeholder="Cerca nella memoria..." 
-            class="w-full bg-transparent border-none focus:ring-0 py-4 px-3 text-lg outline-none placeholder:text-gray-300"
-          >
-          @if (displayQuery()) {
-            <button (click)="clearSearch()" class="p-2 mr-2 text-gray-300 active:scale-90 transition-transform">
-              <i class="fas fa-times-circle"></i>
-            </button>
-          }
-        </div>
-
-        @if (isSearching()) {
-           <div class="absolute right-4 top-1/2 -translate-y-1/2">
-             <i class="fas fa-circle-notch fa-spin text-blue-500"></i>
-           </div>
+    <div class="min-h-screen">
+      <!-- Scrollable content area -->
+      <div class="px-5 pt-12 pb-40">
+        <header>
+          <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Cerca</h1>
+          <p class="text-gray-500 font-medium">Trova risposte tra {{ store.questionCount() }} voci</p>
+        </header>
+        
+        @if (!selectedQuestion() && !displayQuery()) {
+          <div class="flex flex-col items-center justify-center py-24 text-gray-200">
+            <div class="w-24 h-24 bg-white rounded-[40px] flex items-center justify-center mb-6 shadow-sm border border-gray-50">
+              <i class="fas fa-search text-3xl"></i>
+            </div>
+            <p class="text-sm font-bold opacity-60">Digita per cercare tra i tuoi documenti</p>
+          </div>
         }
+      </div>
 
-        @if (showSuggestions() && filteredQuestions().length > 0) {
-          <div class="absolute w-full mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-10 overflow-hidden animate-in fade-in slide-in-from-top-2">
-            @for (q of filteredQuestions(); track q.id) {
-              <button 
-                (click)="selectQuestion(q)"
-                class="w-full text-left px-5 py-4 hover:bg-blue-50/50 border-b border-gray-50 last:border-0 flex flex-col gap-1 group active:bg-blue-100 transition-colors"
-              >
-                <p class="text-[15px] font-bold text-gray-800 truncate">{{ q.text }}</p>
-                @if (q.answer) {
-                  <p class="text-[12px] text-gray-400 line-clamp-1 italic font-medium">
-                    {{ stripMarkdown(q.answer) }}
-                  </p>
-                }
+      <!-- Fixed Search Bar Area -->
+      <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-20 bg-transparent">
+        <div class="p-5 pb-24 relative">
+          
+          <!-- Suggestions Popup -->
+          @if (showSuggestions() && filteredQuestions().length > 0) {
+            <div class="absolute bottom-full left-5 right-5 mb-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-10 overflow-hidden animate-in fade-in slide-in-from-bottom-2 max-h-60 overflow-y-auto">
+              @for (q of filteredQuestions(); track q.id) {
+                <button 
+                  (click)="selectQuestion(q)"
+                  class="w-full text-left px-5 py-4 hover:bg-blue-50/50 border-b border-gray-50 last:border-0 flex flex-col gap-1 group active:bg-blue-100 transition-colors"
+                >
+                  <p class="text-[15px] font-bold text-gray-800 truncate">{{ q.text }}</p>
+                  @if (q.answer) {
+                    <p class="text-[12px] text-gray-400 line-clamp-1 italic font-medium">
+                      {{ stripMarkdown(q.answer) }}
+                    </p>
+                  }
+                </button>
+              }
+            </div>
+          } @else if (showSuggestions() && displayQuery().length > 1 && !isSearching()) {
+            <div class="absolute bottom-full left-5 right-5 mb-2 bg-white rounded-2xl shadow-lg border border-gray-100 z-10 p-8 text-center">
+              <i class="fas fa-search-minus text-gray-200 text-2xl mb-2"></i>
+              <p class="text-sm font-bold text-gray-400">Nessun risultato per "{{ displayQuery() }}"</p>
+            </div>
+          }
+
+          <!-- Search Input Bar -->
+          <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-1 flex items-center transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
+            <i class="fas fa-search ml-4 text-gray-300"></i>
+            <input 
+              #searchInput
+              type="text" 
+              [ngModel]="displayQuery()" 
+              (ngModelChange)="onQueryInput($event)"
+              placeholder="Cerca nella memoria..." 
+              class="w-full bg-transparent border-none focus:ring-0 py-4 px-3 text-lg outline-none placeholder:text-gray-300"
+            >
+            @if (displayQuery()) {
+              <button (click)="clearSearch()" class="p-2 mr-2 text-gray-300 active:scale-90 transition-transform">
+                <i class="fas fa-times-circle"></i>
               </button>
             }
+             @if (isSearching()) {
+              <div class="absolute right-12 top-1/2 -translate-y-1/2">
+                <i class="fas fa-circle-notch fa-spin text-blue-500"></i>
+              </div>
+            }
           </div>
-        } @else if (showSuggestions() && displayQuery().length > 1 && !isSearching()) {
-           <div class="absolute w-full mt-2 bg-white rounded-2xl shadow-lg border border-gray-100 z-10 p-8 text-center">
-             <i class="fas fa-search-minus text-gray-200 text-2xl mb-2"></i>
-             <p class="text-sm font-bold text-gray-400">Nessun risultato per "{{ displayQuery() }}"</p>
-           </div>
-        }
+        </div>
       </div>
 
       <!-- Full Screen Result View -->
@@ -94,15 +111,6 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
           </div>
         </div>
       }
-
-      @if (!selectedQuestion() && !displayQuery()) {
-        <div class="flex flex-col items-center justify-center py-24 text-gray-200">
-          <div class="w-24 h-24 bg-white rounded-[40px] flex items-center justify-center mb-6 shadow-sm border border-gray-50">
-            <i class="fas fa-search text-3xl"></i>
-          </div>
-          <p class="text-sm font-bold opacity-60">Digita per cercare tra i tuoi documenti</p>
-        </div>
-      }
     </div>
   `,
   styles: [`
@@ -129,7 +137,6 @@ export class SearchComponent implements OnDestroy {
   constructor() {
     afterNextRender(() => {
       // Per una migliore UX, il focus è immediato all'avvio della schermata.
-      // Su iOS questo potrebbe non funzionare a causa delle restrizioni del browser.
       this.searchInput().nativeElement.focus();
     });
   }
@@ -185,11 +192,12 @@ export class SearchComponent implements OnDestroy {
   
   closeFullScreen() {
     this.selectedQuestion.set(null);
-    // Usiamo afterNextRender per eseguire il focus DOPO che Angular ha aggiornato il DOM.
-    // È l'approccio più corretto e robusto, anche se iOS potrebbe comunque bloccarlo.
-    afterNextRender(() => {
+    // Questo è un workaround stabile per iOS, che ha regole di sicurezza rigide
+    // riguardo il focus programmatico degli input. Un breve ritardo dopo
+    // l'aggiornamento del DOM dà al browser il tempo di elaborare la modifica e accettare il focus.
+    setTimeout(() => {
       this.searchInput().nativeElement.focus();
-    });
+    }, 50);
   }
 
   stripMarkdown(text: string): string {
