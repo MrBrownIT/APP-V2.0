@@ -1,5 +1,5 @@
 
-import { Component, inject, signal, computed, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, OnDestroy, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -20,6 +20,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-1 flex items-center transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
           <i class="fas fa-search ml-4 text-gray-300"></i>
           <input 
+            #searchInput
             type="text" 
             [ngModel]="displayQuery()" 
             (ngModelChange)="onQueryInput($event)"
@@ -67,7 +68,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
       @if (selectedQuestion()) {
         <div class="fixed inset-0 bg-white z-[100] flex flex-col animate-in fade-in zoom-in-95 duration-300 overflow-hidden">
           <div class="p-5 border-b border-gray-100 flex items-center justify-between ios-blur shrink-0">
-            <button (click)="selectedQuestion.set(null)" class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center active:scale-90 transition-all">
+            <button (click)="closeFullScreen()" class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center active:scale-90 transition-all">
               <i class="fas fa-arrow-left text-gray-600"></i>
             </button>
             <span class="text-[10px] font-black uppercase tracking-widest text-gray-400">Lettura Schermo Intero</span>
@@ -87,7 +88,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
           </div>
           
           <div class="absolute bottom-0 left-0 right-0 p-6 ios-blur border-t border-gray-100 flex gap-4 safe-bottom">
-            <button (click)="selectedQuestion.set(null)" class="flex-1 py-4 bg-black text-white rounded-2xl font-bold shadow-xl active:scale-95 transition-all">
+            <button (click)="closeFullScreen()" class="flex-1 py-4 bg-black text-white rounded-2xl font-bold shadow-xl active:scale-95 transition-all">
               Chiudi Risultato
             </button>
           </div>
@@ -115,6 +116,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 export class SearchComponent implements OnDestroy {
   readonly store = inject(StoreService);
   private readonly sanitizer: DomSanitizer = inject(DomSanitizer);
+  private searchInput = viewChild.required<ElementRef<HTMLInputElement>>('searchInput');
   
   private debounceTimer?: number;
   
@@ -123,6 +125,13 @@ export class SearchComponent implements OnDestroy {
   isSearching = signal(false);
   showSuggestions = signal(false);
   selectedQuestion = signal<Question | null>(null);
+
+  constructor() {
+    afterNextRender(() => {
+      // Per una migliore UX, il focus è immediato all'avvio della schermata.
+      this.searchInput().nativeElement.focus();
+    });
+  }
 
   filteredQuestions = computed(() => {
     const q = this.debouncedQuery().toLowerCase().trim();
@@ -171,6 +180,12 @@ export class SearchComponent implements OnDestroy {
   selectQuestion(q: Question) {
     this.selectedQuestion.set(q);
     this.clearSearch();
+  }
+  
+  closeFullScreen() {
+    this.selectedQuestion.set(null);
+    // Un piccolo ritardo per assicurarsi che l'input sia visibile prima del focus
+    setTimeout(() => this.searchInput().nativeElement.focus(), 50);
   }
 
   stripMarkdown(text: string): string {
