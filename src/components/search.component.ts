@@ -136,8 +136,11 @@ export class SearchComponent implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
-      // Per una migliore UX, il focus è immediato all'avvio della schermata.
-      this.searchInput().nativeElement.focus();
+      // Per una migliore UX e per aggirare le restrizioni di iOS,
+      // attendiamo il completamento dell'animazione di ingresso (500ms) prima di attivare il focus.
+      setTimeout(() => {
+        this.searchInput().nativeElement.focus();
+      }, 550);
     });
   }
 
@@ -153,7 +156,7 @@ export class SearchComponent implements OnDestroy {
       const answerMatch = typeof item.answer === 'string' && item.answer.toLowerCase().includes(q);
       if (textMatch || answerMatch) {
         results.push(item);
-        if (results.length >= 10) break;
+        if (results.length >= 15) break; // Limite aumentato a 15
       }
     }
     return results;
@@ -192,12 +195,11 @@ export class SearchComponent implements OnDestroy {
   
   closeFullScreen() {
     this.selectedQuestion.set(null);
-    // Questo è un workaround stabile per iOS, che ha regole di sicurezza rigide
-    // riguardo il focus programmatico degli input. Un breve ritardo dopo
-    // l'aggiornamento del DOM dà al browser il tempo di elaborare la modifica e accettare il focus.
+    // Soluzione definitiva per l'autofocus su iOS. Attendiamo il completamento
+    // dell'animazione di chiusura (300ms) prima di ridare il focus all'input.
     setTimeout(() => {
       this.searchInput().nativeElement.focus();
-    }, 50);
+    }, 350);
   }
 
   stripMarkdown(text: string): string {
