@@ -2,14 +2,13 @@
 import { Component, inject, signal, computed, OnDestroy, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ScrollingModule } from '@angular/cdk/scrolling';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-search',
-  imports: [CommonModule, FormsModule, ScrollingModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <div class="min-h-screen">
       <!-- Scrollable content area -->
@@ -34,7 +33,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         <div class="fixed inset-0 bg-white z-10 flex flex-col animate-in fade-in">
           
           <!-- Suggestions Header -->
-          <header class="p-5 pt-12 flex items-center justify-between border-b border-gray-100 shrink-0 relative z-10 bg-white">
+          <header class="p-5 pt-12 flex items-center justify-between border-b border-gray-100 shrink-0">
             <div class="flex items-center gap-3">
               <i class="fas fa-search text-gray-400"></i>
               <h2 class="font-bold text-gray-800">Risultati Ricerca</h2>
@@ -45,15 +44,14 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
           </header>
 
           <!-- Suggestions List (Scrollable) -->
-          <div class="flex-1 min-h-0">
+          <div class="flex-1 overflow-y-auto pb-48">
             @if (isSearching()) {
               <div class="p-16 text-center text-gray-300">
                 <i class="fas fa-circle-notch fa-spin text-3xl"></i>
               </div>
             } @else if (filteredQuestions().length > 0) {
-              <cdk-virtual-scroll-viewport itemSize="70" class="h-full pb-48">
+              @for (q of filteredQuestions(); track q.id) {
                 <button 
-                  *cdkVirtualFor="let q of filteredQuestions(); trackBy: trackById"
                   (click)="selectQuestion(q)"
                   class="w-full text-left px-5 py-4 hover:bg-blue-50/50 border-b border-gray-50 last:border-0 flex flex-col gap-1 group active:bg-blue-100 transition-colors"
                 >
@@ -64,7 +62,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
                     </p>
                   }
                 </button>
-              </cdk-virtual-scroll-viewport>
+              }
             } @else if (displayQuery().length > 1) {
               <div class="p-16 text-center text-gray-400">
                 <i class="fas fa-search-minus text-gray-200 text-4xl mb-4"></i>
@@ -250,10 +248,6 @@ export class SearchComponent implements OnDestroy {
       html = html.replace(/(?:<li>.*?<\/li>\s*)+/g, '<ul>$&</ul>');
     }
     return this.sanitizer.bypassSecurityTrustHtml(html);
-  }
-  
-  trackById(index: number, item: Question): string {
-    return item.id;
   }
 
   ngOnDestroy() {
