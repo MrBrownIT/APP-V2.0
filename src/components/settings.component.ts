@@ -1,4 +1,3 @@
-
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,12 +8,7 @@ import { PdfService } from '../services/pdf.service';
   selector: 'app-settings',
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="px-5 pt-12 pb-24 space-y-8 max-w-md mx-auto">
-      <header>
-        <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Setup</h1>
-        <p class="text-gray-500 font-medium">Configurazione e Sincronizzazione</p>
-      </header>
-
+    <div class="px-5 space-y-8 max-w-md mx-auto">
       <!-- Stato Memoria -->
       <section class="bg-white rounded-[32px] p-7 shadow-sm border border-gray-100 space-y-5">
         <h3 class="font-bold text-gray-800 flex items-center gap-2">

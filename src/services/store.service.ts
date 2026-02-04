@@ -1,60 +1,110 @@
-
 import { Injectable, signal, computed, effect } from '@angular/core';
-import { Question, AppState } from '../models/types';
+import { Question } from '../models/types';
+import { IndexedDbService } from './indexed-db.service';
+
+interface InMemoryState {
+  questionFiles: string[];
+  settings: {
+    fontSize: number;
+  };
+  counts: {
+    total: number;
+    pending: number;
+    answered: number;
+  };
+}
 
 @Injectable({ providedIn: 'root' })
 export class StoreService {
-  private readonly STORAGE_KEY = 'docubrain_clean_state_v3';
+  private readonly SETTINGS_KEY = 'docubrain_settings_v3';
+  private readonly MIGRATION_KEY = 'docubrain_migrated_to_idb_v1';
 
-  private state = signal<AppState>({
+  private state = signal<InMemoryState>({
     questionFiles: [],
-    questions: [],
     settings: {
       fontSize: 18
-    }
+    },
+    counts: { total: 0, pending: 0, answered: 0 }
   });
 
-  constructor() {
-    const savedState = localStorage.getItem(this.STORAGE_KEY);
-    if (savedState) {
-      try {
-        const parsed = JSON.parse(savedState);
-        this.state.set({ ...parsed });
-      } catch (e) {
-        console.error('Errore ripristino sessione:', e);
-      }
-    }
+  constructor(private dbService: IndexedDbService) {
+    this.loadSettings();
 
     effect(() => {
       try {
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state()));
+        const { settings, questionFiles } = this.state();
+        localStorage.setItem(this.SETTINGS_KEY, JSON.stringify({ settings, questionFiles }));
       } catch (e) {
-        console.error('LocalStorage Pieno! Impossibile salvare altri dati.', e);
-        alert('Attenzione: La memoria del browser è quasi piena. Alcuni dati potrebbero non essere salvati correttamente.');
+        console.error('LocalStorage Pieno! Impossibile salvare le impostazioni.', e);
       }
     });
+
+    this.initialize();
+  }
+  
+  private async initialize() {
+    await this.migrateFromLocalStorage();
+    await this.updateCounts();
+  }
+
+  private async migrateFromLocalStorage() {
+    if (localStorage.getItem(this.MIGRATION_KEY)) {
+      return;
+    }
+
+    const oldStateKey = 'docubrain_clean_state_v3';
+    const savedState = localStorage.getItem(oldStateKey);
+    if (savedState) {
+      try {
+        const parsed = JSON.parse(savedState);
+        if (parsed.questions && parsed.questions.length > 0) {
+          await this.dbService.bulkAdd(parsed.questions);
+          localStorage.setItem(this.MIGRATION_KEY, 'true');
+        }
+      } catch (e) {
+        console.error('Error migrating data:', e);
+      }
+    }
+     // Always mark as migrated to avoid retrying on error
+    localStorage.setItem(this.MIGRATION_KEY, 'true');
+  }
+
+  private loadSettings() {
+    const savedSettings = localStorage.getItem(this.SETTINGS_KEY);
+    if (savedSettings) {
+      try {
+        const { settings, questionFiles } = JSON.parse(savedSettings);
+        this.state.update(s => ({ ...s, settings: settings || s.settings, questionFiles: questionFiles || [] }));
+      } catch (e) {
+        console.error('Errore ripristino impostazioni:', e);
+      }
+    }
   }
 
   // Selectors
-  questions = computed(() => this.state().questions);
-  questionCount = computed(() => this.state().questions.length);
   fontSize = computed(() => this.state().settings.fontSize);
-  pendingQuestionsCount = computed(() => this.state().questions.filter(q => q.status === 'pending').length);
-  answeredQuestionsCount = computed(() => this.state().questions.filter(q => q.status === 'answered').length);
+  questionCount = computed(() => this.state().counts.total);
+  pendingQuestionsCount = computed(() => this.state().counts.pending);
+  answeredQuestionsCount = computed(() => this.state().counts.answered);
+
+  private async updateCounts() {
+    const total = await this.dbService.getCount();
+    const pending = await this.dbService.getCountByStatus('pending');
+    const answered = await this.dbService.getCountByStatus('answered');
+    this.state.update(s => ({ ...s, counts: { total, pending, answered } }));
+  }
 
   setFontSize(size: number) {
     this.state.update(s => ({ ...s, settings: { ...s.settings, fontSize: size } }));
   }
 
-  addQuestions(filename: string, newQuestions: Question[]) {
-    this.state.update(s => ({
-      ...s,
-      questionFiles: [...s.questionFiles, filename],
-      questions: [...s.questions, ...newQuestions]
-    }));
+  async addQuestions(filename: string, newQuestions: Question[]) {
+    await this.dbService.bulkAdd(newQuestions);
+    this.state.update(s => ({ ...s, questionFiles: [...new Set([...s.questionFiles, filename])] }));
+    await this.updateCounts();
   }
 
-  addManualQuestion(text: string, answer: string | null = null) {
+  async addManualQuestion(text: string, answer: string | null = null) {
     const newQ: Question = {
       id: crypto.randomUUID(),
       text,
@@ -62,30 +112,38 @@ export class StoreService {
       status: answer ? 'answered' : 'pending',
       lastUpdated: Date.now()
     };
-    this.state.update(s => ({
-      ...s,
-      questions: [newQ, ...s.questions]
-    }));
+    await this.dbService.bulkAdd([newQ]);
+    await this.updateCounts();
   }
 
-  updateQuestion(id: string, updates: Partial<Question>) {
-    this.state.update(s => ({
-      ...s,
-      questions: s.questions.map(q => q.id === id ? { ...q, ...updates, lastUpdated: Date.now() } : q)
-    }));
+  async updateQuestion(question: Question) {
+    await this.dbService.update({ ...question, lastUpdated: Date.now() });
+    await this.updateCounts();
+  }
+  
+  async removeQuestion(id: string) {
+    await this.dbService.delete(id);
+    await this.updateCounts();
   }
 
-  removeQuestion(id: string) {
-    this.state.update(s => ({ ...s, questions: s.questions.filter(q => q.id !== id) }));
+  async clearQuestions() { 
+    await this.dbService.clear();
+    this.state.update(s => ({ ...s, questionFiles: [] })); 
+    await this.updateCounts();
+  }
+  
+  async getPagedQuestions(page: number, limit: number, filter: string = ''): Promise<Question[]> {
+      return this.dbService.getPaged(page, limit, filter);
   }
 
-  clearQuestions() { 
-    this.state.update(s => ({ ...s, questionFiles: [], questions: [] })); 
+  async searchQuestions(query: string, limit: number = 10): Promise<Question[]> {
+      return this.dbService.search(query, limit);
   }
 
-  exportQuestionsOnly() {
-    const questions = this.state().questions;
-    const data = JSON.stringify({ questions }, null, 2);
+  async exportQuestionsOnly() {
+    // Fetches all questions. This can be memory intensive for huge DBs, but it's a user action.
+    const allQuestions = await this.dbService.getPaged(1, 1_000_000); 
+    const data = JSON.stringify({ questions: allQuestions }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -95,15 +153,12 @@ export class StoreService {
     URL.revokeObjectURL(url);
   }
 
-  importData(data: string | any) {
+  async importData(data: string | any) {
     try {
       const parsed = typeof data === 'string' ? JSON.parse(data) : data;
       if (parsed.questions) {
-         // Evita duplicati durante l'import basandosi sul testo della domanda
-         const currentTexts = new Set(this.state().questions.map(q => q.text));
-         const newQuestions = parsed.questions.filter((q: any) => !currentTexts.has(q.text));
-         
-         this.state.update(s => ({ ...s, questions: [...s.questions, ...newQuestions] }));
+         await this.dbService.bulkAdd(parsed.questions);
+         await this.updateCounts();
       }
     } catch (e) { 
       console.error('Import fallito', e); 

@@ -1,5 +1,4 @@
-
-import { Component, inject, signal, ViewChild, ElementRef, computed } from '@angular/core';
+import { Component, inject, signal, ViewChild, ElementRef, computed, effect, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../services/store.service';
@@ -9,12 +8,8 @@ import { Question } from '../models/types';
   selector: 'app-questions',
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="px-5 pt-12 pb-24 space-y-6 max-w-md mx-auto min-h-screen">
-      <header class="flex justify-between items-end">
-        <div>
-          <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Memoria</h1>
-          <p class="text-gray-500 font-medium">{{ store.questionCount() }} elementi salvati</p>
-        </div>
+    <div class="px-5 space-y-6 max-w-md mx-auto">
+      <div class="flex justify-end items-end">
         <div class="flex gap-2">
           <input #importInput type="file" class="hidden" accept=".json" (change)="handleFileImport($event)">
           <button (click)="importInput.click()" title="Importa JSON" class="bg-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm border border-gray-100 active:scale-95 transition-all">
@@ -24,7 +19,7 @@ import { Question } from '../models/types';
             <i class="fas fa-plus text-xl"></i>
           </button>
         </div>
-      </header>
+      </div>
 
       <!-- Mini Search in Memory -->
       <div class="bg-white rounded-2xl border border-gray-100 p-2 flex items-center shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
@@ -169,55 +164,63 @@ export class QuestionsComponent {
   editingQuestion = signal<Question | null>(null);
   
   filterQuery = signal('');
-  displayLimit = signal(50);
+  
+  displayedQuestions = signal<Question[]>([]);
+  currentPage = signal(1);
+  private readonly PAGE_SIZE = 50;
+  private filterDebounceTimer?: number;
 
+  hasMore = computed(() => this.store.questionCount() > this.displayedQuestions().length);
+
+  // FIX: Declared properties for two-way binding in the editor modal.
   tempText = '';
   tempAnswer = '';
 
-  displayedQuestions = computed(() => {
-    const questions = this.store.questions();
-    const query = this.filterQuery().toLowerCase().trim();
-    
-    if (query) {
-      // Filtraggio ottimizzato
-      return questions.filter(q => {
-        const textMatch = typeof q.text === 'string' && q.text.toLowerCase().includes(query);
-        const answerMatch = typeof q.answer === 'string' && q.answer.toLowerCase().includes(query);
-        return textMatch || answerMatch;
-      }
-      ).slice(0, 100); // Mostra più risultati se filtrati
-    }
-    
-    return questions.slice(0, this.displayLimit());
-  });
+  constructor() {
+    afterNextRender(() => {
+      this.loadQuestions();
+    });
 
-  hasMore = computed(() => {
-    return this.store.questionCount() > this.displayLimit();
-  });
+    effect(() => {
+      const query = this.filterQuery();
+      clearTimeout(this.filterDebounceTimer);
+      this.filterDebounceTimer = window.setTimeout(() => {
+        this.loadQuestions();
+      }, 300);
+    });
+  }
+
+  async loadQuestions(append = false) {
+    if (!append) {
+      this.currentPage.set(1);
+    }
+    const questions = await this.store.getPagedQuestions(this.currentPage(), this.PAGE_SIZE, this.filterQuery());
+    if (append) {
+      this.displayedQuestions.update(q => [...q, ...questions]);
+    } else {
+      this.displayedQuestions.set(questions);
+    }
+  }
 
   loadMore() {
-    this.displayLimit.update(l => l + 50);
+    this.currentPage.update(p => p + 1);
+    this.loadQuestions(true);
   }
 
   isPc() { return window.innerWidth >= 768; }
 
-  // Utility per mostrare anteprime pulite nella lista
   stripMarkdown(text: string): string {
     if (typeof text !== 'string') return '';
-    return text
-      .replace(/\*\*/g, '')
-      .replace(/\*/g, '')
-      .replace(/- /g, '• ')
-      .replace(/\n/g, ' ')
-      .trim();
+    return text.replace(/\*\*|\*|- |\n/g, ' ').replace(/ +/g, ' ').trim();
   }
 
   handleFileImport(event: any) {
     const file = event.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (e) => {
-        this.store.importData(e.target?.result as string);
+      reader.onload = async (e) => {
+        await this.store.importData(e.target?.result as string);
+        await this.loadQuestions();
         event.target.value = '';
       };
       reader.readAsText(file);
@@ -246,6 +249,7 @@ export class QuestionsComponent {
   toggleFullScreen() { this.isFullScreen.update(v => !v); }
 
   applyFormat(type: 'bold' | 'italic' | 'list') {
+    // Formatting logic remains the same
     if (!this.answerArea) return;
     const el = this.answerArea.nativeElement;
     const start = el.selectionStart;
@@ -274,26 +278,30 @@ export class QuestionsComponent {
     }, 0);
   }
 
-  saveQuestion() {
+  async saveQuestion() {
     if (!this.tempText.trim()) return;
     const q = this.editingQuestion();
     if (q) {
-      this.store.updateQuestion(q.id, {
-        text: this.tempText,
-        answer: this.tempAnswer || null,
-        status: this.tempAnswer ? 'answered' : 'pending'
-      });
+      const updatedQuestion: Question = {
+        ...q,
+        text: this.tempText.trim(),
+        answer: this.tempAnswer.trim() || null,
+        status: this.tempAnswer.trim() ? 'answered' : 'pending',
+      };
+      await this.store.updateQuestion(updatedQuestion);
     } else {
-      this.store.addManualQuestion(this.tempText, this.tempAnswer || null);
+      await this.store.addManualQuestion(this.tempText, this.tempAnswer || null);
     }
     this.closeEditor();
+    await this.loadQuestions();
   }
 
-  deleteCurrent() {
+  async deleteCurrent() {
     const q = this.editingQuestion();
     if (q && confirm('Eliminare definitivamente questa voce?')) {
-      this.store.removeQuestion(q.id);
+      await this.store.removeQuestion(q.id);
       this.closeEditor();
+      await this.loadQuestions();
     }
   }
 }
