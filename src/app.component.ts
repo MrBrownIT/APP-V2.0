@@ -7,6 +7,7 @@ import { SettingsComponent } from './components/settings.component';
 import { HeaderComponent } from './components/header.component';
 import { SearchFooterComponent } from './components/search-footer.component';
 import { StoreService } from './services/store.service';
+import { SearchService } from './services/search.service';
 
 
 @Component({
@@ -14,9 +15,15 @@ import { StoreService } from './services/store.service';
   imports: [CommonModule, NavComponent, SearchComponent, QuestionsComponent, SettingsComponent, HeaderComponent, SearchFooterComponent],
   template: `
     <div class="min-h-screen max-w-md mx-auto relative bg-[#f2f2f7]">
-      <app-header [title]="activeViewTitle()" [subtitle]="activeViewSubtitle()" />
+      @if (activeView() !== 'search' || !searchService.displayQuery()) {
+        <app-header [title]="activeViewTitle()" [subtitle]="activeViewSubtitle()" />
+      }
 
-      <main class="pt-[9rem] pb-44">
+      <main 
+        class="pb-44 transition-all duration-300"
+        [class.pt-[9rem]]="activeView() !== 'search' || !searchService.displayQuery()"
+        [class.pt-5]="activeView() === 'search' && searchService.displayQuery()"
+      >
         @switch (activeView()) {
           @case ('search') {
             <app-search class="animate-in fade-in duration-300 block" />
@@ -41,6 +48,7 @@ import { StoreService } from './services/store.service';
 })
 export class AppComponent {
   store = inject(StoreService);
+  searchService = inject(SearchService);
   activeView = signal<'search' | 'questions' | 'settings'>('search');
 
   activeViewTitle = computed(() => {
