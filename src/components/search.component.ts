@@ -97,7 +97,7 @@ export class SearchComponent {
     effect(async () => {
       const query = this.searchService.debouncedQuery();
       if (query && query.length > 1) {
-        const results = await this.store.searchQuestions(query);
+        const results = await this.store.searchQuestions(query, 30);
         this.filteredQuestions.set(results);
       } else {
         this.filteredQuestions.set([]);
