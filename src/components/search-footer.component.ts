@@ -19,7 +19,7 @@ import { SearchService } from '../services/search.service';
           autocomplete="off"
         >
         @if (searchService.displayQuery()) {
-          <button (click)="searchService.clearSearch()" class="p-2 mr-2 text-gray-300 active:scale-90 transition-transform">
+          <button (click)="clearSearchAndScrollTop()" class="p-2 mr-2 text-gray-300 active:scale-90 transition-transform">
             <i class="fas fa-times-circle"></i>
           </button>
         }
@@ -35,7 +35,15 @@ import { SearchService } from '../services/search.service';
 export class SearchFooterComponent implements OnDestroy {
   searchService = inject(SearchService);
   
+  clearSearchAndScrollTop(): void {
+    this.searchService.clearSearch();
+    // Quando la ricerca viene cancellata, l'elenco dei risultati scompare,
+    // riducendo l'altezza della pagina. Dobbiamo scorrere verso l'alto per evitare che la
+    // finestra si trovi in una posizione non valida, rendendo l'input non rispondente.
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
   ngOnDestroy() {
-    this.searchService.destroy(); // Clean up timer on component destroy
+    this.searchService.destroy(); // Pulisce il timer alla distruzione del componente
   }
 }
