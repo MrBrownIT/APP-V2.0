@@ -20,7 +20,7 @@
     "@google/genai": "^1.34.0",
     "rxjs": "^7.8.2",
     "tailwindcss": "latest,
-    "ngx-virtual-scroller": "^18.0.0",
+    "ngx-virtual-scroller": "^18.0.0"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^21.0.4",
