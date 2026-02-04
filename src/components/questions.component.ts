@@ -2,13 +2,13 @@
 import { Component, inject, signal, ViewChild, ElementRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { VirtualScrollerModule } from 'ngx-virtual-scroller';
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 
 @Component({
   selector: 'app-questions',
-  imports: [CommonModule, FormsModule, VirtualScrollerModule],
+  imports: [CommonModule, FormsModule, ScrollingModule],
   template: `
     <div class="flex flex-col h-screen max-w-md mx-auto">
       <div class="px-5 pt-12 pb-4 shrink-0">
@@ -42,9 +42,9 @@ import { Question } from '../models/types';
 
       <div class="flex-1 min-h-0">
         @if (displayedQuestions().length > 0) {
-          <virtual-scroller #scroll [items]="displayedQuestions()" class="h-full px-5 pb-24">
+          <cdk-virtual-scroll-viewport itemSize="120" class="h-full px-5 pb-24">
             <div 
-              *ngFor="let q of scroll.viewPortItems; trackBy: trackById"
+              *cdkVirtualFor="let q of displayedQuestions(); trackBy: trackById"
               (click)="openEditModal(q)" 
               class="bg-white rounded-[24px] p-6 shadow-sm border border-gray-100 active:scale-95 transition-all cursor-pointer group mb-4"
             >
@@ -58,7 +58,7 @@ import { Question } from '../models/types';
                 </p>
               }
             </div>
-          </virtual-scroller>
+          </cdk-virtual-scroll-viewport>
         } @else {
           <div class="h-full flex flex-col items-center justify-center opacity-20 text-center px-5 pb-24">
             <i class="fas fa-database text-6xl mb-4"></i>
