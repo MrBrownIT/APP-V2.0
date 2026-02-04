@@ -99,8 +99,16 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
       </div>
 
       <!-- Full Screen Result View -->
-      @if (selectedQuestion()) {
-        <div class="fixed inset-0 bg-white z-[100] flex flex-col animate-in fade-in zoom-in-95 duration-300 overflow-hidden">
+      <div 
+        class="fixed inset-0 bg-white z-[100] flex flex-col overflow-hidden transition-all duration-300"
+        [class.opacity-100]="!!selectedQuestion()"
+        [class.scale-100]="!!selectedQuestion()"
+        [class.opacity-0]="!selectedQuestion()"
+        [class.scale-95]="!selectedQuestion()"
+        [class.pointer-events-auto]="!!selectedQuestion()"
+        [class.pointer-events-none]="!selectedQuestion()"
+      >
+        @if (selectedQuestion(); as q) {
           <div class="p-5 border-b border-gray-100 flex items-center justify-between ios-blur shrink-0">
             <button (click)="closeFullScreen()" class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center active:scale-90 transition-all">
               <i class="fas fa-arrow-left text-gray-600"></i>
@@ -111,13 +119,13 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
           <div class="flex-1 overflow-y-auto p-8 space-y-8 bg-white pb-32">
             <h2 class="text-2xl font-black text-gray-900 leading-tight">
-              {{ selectedQuestion()?.text }}
+              {{ q.text }}
             </h2>
             
             <div 
               class="text-gray-800 leading-relaxed transition-all duration-300 markdown-content"
               [style.fontSize.px]="store.fontSize()"
-              [innerHTML]="renderContent(selectedQuestion()?.answer || '')"
+              [innerHTML]="renderContent(q.answer || '')"
             ></div>
           </div>
           
@@ -126,8 +134,8 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
               Chiudi Risultato
             </button>
           </div>
-        </div>
-      }
+        }
+      </div>
     </div>
   `,
   styles: [`
@@ -211,12 +219,11 @@ export class SearchComponent implements OnDestroy {
   }
   
   closeFullScreen() {
+    // Per garantire l'autofocus su iOS, chiamiamo .focus() in modo sincrono
+    // all'interno del gestore di eventi click, prima di nascondere la vista.
+    // Questo mantiene il "contesto di interazione utente" richiesto da iOS.
+    this.searchInput().nativeElement.focus();
     this.selectedQuestion.set(null);
-    // Soluzione definitiva per l'autofocus su iOS. Attendiamo il completamento
-    // dell'animazione di chiusura (300ms) prima di ridare il focus all'input.
-    setTimeout(() => {
-      this.searchInput().nativeElement.focus();
-    }, 350);
   }
 
   stripMarkdown(text: string): string {
