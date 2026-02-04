@@ -2,13 +2,13 @@
 import { Component, inject, signal, ViewChild, ElementRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 
 @Component({
   selector: 'app-questions',
-  imports: [CommonModule, FormsModule, ScrollingModule],
+  imports: [CommonModule, FormsModule, CdkVirtualScrollViewport, CdkVirtualForOf],
   template: `
     <div class="flex flex-col h-screen max-w-md mx-auto">
       <div class="px-5 pt-12 pb-4 shrink-0">
