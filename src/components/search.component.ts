@@ -2,14 +2,14 @@
 import { Component, inject, signal, computed, OnDestroy, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
+import { VirtualScrollerModule } from 'ngx-virtual-scroller';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-search',
-  imports: [CommonModule, FormsModule, CdkVirtualScrollViewport, CdkVirtualForOf],
+  imports: [CommonModule, FormsModule, VirtualScrollerModule],
   template: `
     <div class="min-h-screen">
       <!-- Scrollable content area -->
@@ -51,9 +51,9 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
                 <i class="fas fa-circle-notch fa-spin text-3xl"></i>
               </div>
             } @else if (filteredQuestions().length > 0) {
-              <cdk-virtual-scroll-viewport itemSize="80" class="h-full pb-48">
+              <virtual-scroller #scroll [items]="filteredQuestions()" class="h-full pb-48">
                 <button 
-                  *cdkVirtualFor="let q of filteredQuestions(); trackBy: trackById"
+                  *ngFor="let q of scroll.viewPortItems; trackBy: trackById"
                   (click)="selectQuestion(q)"
                   class="w-full text-left px-5 py-4 hover:bg-blue-50/50 border-b border-gray-50 last:border-0 flex flex-col gap-1 group active:bg-blue-100 transition-colors"
                 >
@@ -64,7 +64,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
                     </p>
                   }
                 </button>
-              </cdk-virtual-scroll-viewport>
+              </virtual-scroller>
             } @else if (displayQuery().length > 1) {
               <div class="p-16 text-center text-gray-400">
                 <i class="fas fa-search-minus text-gray-200 text-4xl mb-4"></i>
