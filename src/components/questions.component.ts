@@ -2,68 +2,65 @@
 import { Component, inject, signal, ViewChild, ElementRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ScrollingModule } from '@angular/cdk/scrolling';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 
 @Component({
   selector: 'app-questions',
-  imports: [CommonModule, FormsModule, ScrollingModule],
+  imports: [CommonModule, FormsModule],
   template: `
-    <div class="flex flex-col h-screen max-w-md mx-auto">
-      <div class="px-5 pt-12 pb-4 shrink-0">
-        <header class="flex justify-between items-end">
-          <div>
-            <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Memoria</h1>
-            <p class="text-gray-500 font-medium">{{ store.questionCount() }} elementi salvati</p>
-          </div>
-          <div class="flex gap-2">
-            <input #importInput type="file" class="hidden" accept=".json" (change)="handleFileImport($event)">
-            <button (click)="importInput.click()" title="Importa JSON" class="bg-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm border border-gray-100 active:scale-95 transition-all">
-              <i class="fas fa-file-import text-blue-500"></i>
-            </button>
-            <button (click)="openAddModal()" title="Aggiungi Domanda" class="bg-blue-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 active:scale-95 transition-all">
-              <i class="fas fa-plus text-xl"></i>
-            </button>
-          </div>
-        </header>
-
-        <!-- Mini Search in Memory -->
-        <div class="mt-6 bg-white rounded-2xl border border-gray-100 p-2 flex items-center shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
-          <i class="fas fa-filter ml-3 text-gray-300 text-xs"></i>
-          <input 
-            [ngModel]="filterQuery()"
-            (ngModelChange)="filterQuery.set($event)"
-            placeholder="Filtra lista locale..." 
-            class="w-full bg-transparent border-none focus:ring-0 py-2 px-3 text-sm outline-none"
-          >
+    <div class="px-5 pt-12 pb-24 space-y-6 max-w-md mx-auto min-h-screen">
+      <header class="flex justify-between items-end">
+        <div>
+          <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight">Memoria</h1>
+          <p class="text-gray-500 font-medium">{{ store.questionCount() }} elementi salvati</p>
         </div>
+        <div class="flex gap-2">
+          <input #importInput type="file" class="hidden" accept=".json" (change)="handleFileImport($event)">
+          <button (click)="importInput.click()" title="Importa JSON" class="bg-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm border border-gray-100 active:scale-95 transition-all">
+            <i class="fas fa-file-import text-blue-500"></i>
+          </button>
+          <button (click)="openAddModal()" title="Aggiungi Domanda" class="bg-blue-600 text-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 active:scale-95 transition-all">
+            <i class="fas fa-plus text-xl"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mini Search in Memory -->
+      <div class="bg-white rounded-2xl border border-gray-100 p-2 flex items-center shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+        <i class="fas fa-filter ml-3 text-gray-300 text-xs"></i>
+        <input 
+          [ngModel]="filterQuery()"
+          (ngModelChange)="filterQuery.set($event)"
+          placeholder="Filtra lista locale..." 
+          class="w-full bg-transparent border-none focus:ring-0 py-2 px-3 text-sm outline-none"
+        >
       </div>
 
-      <div class="flex-1 min-h-0">
-        @if (displayedQuestions().length > 0) {
-          <cdk-virtual-scroll-viewport itemSize="120" class="h-full px-5 pb-24">
-            <div 
-              *cdkVirtualFor="let q of displayedQuestions(); trackBy: trackById"
-              (click)="openEditModal(q)" 
-              class="bg-white rounded-[24px] p-6 shadow-sm border border-gray-100 active:scale-95 transition-all cursor-pointer group mb-4"
-            >
-              <div class="flex justify-between items-start gap-3">
-                <p class="text-[15px] font-bold text-gray-900 leading-snug group-hover:text-blue-600 transition-colors">{{ q.text }}</p>
-                <i class="fas fa-edit text-gray-200 text-xs group-hover:text-blue-300"></i>
-              </div>
-              @if (q.answer) {
-                <p class="mt-2 text-[13px] text-gray-400 line-clamp-2 leading-relaxed italic">
-                  {{ stripMarkdown(q.answer) }}
-                </p>
-              }
+      <div class="space-y-4">
+        @for (q of displayedQuestions(); track q.id) {
+          <div (click)="openEditModal(q)" class="bg-white rounded-[24px] p-6 shadow-sm border border-gray-100 active:scale-95 transition-all cursor-pointer group">
+            <div class="flex justify-between items-start gap-3">
+              <p class="text-[15px] font-bold text-gray-900 leading-snug group-hover:text-blue-600 transition-colors">{{ q.text }}</p>
+              <i class="fas fa-edit text-gray-200 text-xs group-hover:text-blue-300"></i>
             </div>
-          </cdk-virtual-scroll-viewport>
-        } @else {
-          <div class="h-full flex flex-col items-center justify-center opacity-20 text-center px-5 pb-24">
+            @if (q.answer) {
+              <p class="mt-2 text-[13px] text-gray-400 line-clamp-2 leading-relaxed italic">
+                {{ stripMarkdown(q.answer) }}
+              </p>
+            }
+          </div>
+        } @empty {
+          <div class="text-center py-32 opacity-20">
             <i class="fas fa-database text-6xl mb-4"></i>
             <p class="font-bold">Nessun elemento trovato</p>
           </div>
+        }
+
+        @if (hasMore() && !filterQuery()) {
+          <button (click)="loadMore()" class="w-full py-5 bg-white border border-gray-100 text-gray-400 rounded-2xl text-[10px] font-black uppercase tracking-widest active:bg-gray-50 transition-all shadow-sm">
+            Mostra altri 50 risultati
+          </button>
         }
       </div>
 
@@ -172,6 +169,7 @@ export class QuestionsComponent {
   editingQuestion = signal<Question | null>(null);
   
   filterQuery = signal('');
+  displayLimit = signal(50);
 
   tempText = '';
   tempAnswer = '';
@@ -190,8 +188,16 @@ export class QuestionsComponent {
       ).slice(0, 100); // Mostra più risultati se filtrati
     }
     
-    return questions;
+    return questions.slice(0, this.displayLimit());
   });
+
+  hasMore = computed(() => {
+    return this.store.questionCount() > this.displayLimit();
+  });
+
+  loadMore() {
+    this.displayLimit.update(l => l + 50);
+  }
 
   isPc() { return window.innerWidth >= 768; }
 
@@ -204,10 +210,6 @@ export class QuestionsComponent {
       .replace(/- /g, '• ')
       .replace(/\n/g, ' ')
       .trim();
-  }
-  
-  trackById(index: number, item: Question): string {
-    return item.id;
   }
 
   handleFileImport(event: any) {
