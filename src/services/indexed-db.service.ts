@@ -79,11 +79,11 @@ export class IndexedDbService {
     const store = await this.getStore('readonly');
     const results: Question[] = [];
     const lowerQuery = query.toLowerCase().trim();
+    const itemsToSkip = (page - 1) * limit;
+    let skippedCount = 0;
 
     return new Promise((resolve, reject) => {
       const cursorRequest = store.index('text_lower').openCursor();
-      let advanced = page <= 1;
-      let count = 0;
       
       cursorRequest.onerror = () => reject(cursorRequest.error);
       cursorRequest.onsuccess = (event) => {
@@ -92,20 +92,19 @@ export class IndexedDbService {
           resolve(results);
           return;
         }
-
-        if (!advanced) {
-          cursor.advance((page - 1) * limit);
-          advanced = true;
-          return;
-        }
         
         const question = cursor.value as Question & { text_lower: string };
-        if (!lowerQuery || question.text_lower.includes(lowerQuery)) {
-          results.push(question);
-          count++;
+        const matchesQuery = !lowerQuery || question.text_lower.includes(lowerQuery);
+
+        if (matchesQuery) {
+          if (skippedCount < itemsToSkip) {
+            skippedCount++;
+          } else {
+            results.push(question);
+          }
         }
         
-        if (count < limit) {
+        if (results.length < limit) {
           cursor.continue();
         } else {
           resolve(results);
@@ -121,17 +120,23 @@ export class IndexedDbService {
     if (!lowerQuery) return [];
 
     return new Promise((resolve, reject) => {
-      const range = IDBKeyRange.bound(lowerQuery, lowerQuery + '\uffff');
-      const cursorRequest = store.index('text_lower').openCursor(range);
+      const cursorRequest = store.index('text_lower').openCursor();
       
       cursorRequest.onerror = () => reject(cursorRequest.error);
       cursorRequest.onsuccess = (event) => {
         const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
-        if (cursor && results.length < limit) {
-            results.push(cursor.value);
+        if (cursor) {
+          const question = cursor.value as Question & { text_lower: string };
+          if (question.text_lower.includes(lowerQuery)) {
+            results.push(question);
+          }
+          if (results.length < limit) {
             cursor.continue();
-        } else {
+          } else {
             resolve(results);
+          }
+        } else {
+          resolve(results);
         }
       };
     });
