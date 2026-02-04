@@ -15,14 +15,16 @@ import { SearchService } from './services/search.service';
   imports: [CommonModule, NavComponent, SearchComponent, QuestionsComponent, SettingsComponent, HeaderComponent, SearchFooterComponent],
   template: `
     <div class="min-h-screen max-w-md mx-auto relative bg-[#f2f2f7]">
-      @if (activeView() !== 'search' || !searchService.displayQuery()) {
+      @if (!isSearchActive()) {
         <app-header [title]="activeViewTitle()" [subtitle]="activeViewSubtitle()" />
       }
 
       <main 
-        class="pb-44 transition-all duration-300"
-        [class.pt-[9rem]]="activeView() !== 'search' || !searchService.displayQuery()"
-        [class.pt-5]="activeView() === 'search' && searchService.displayQuery()"
+        class="transition-all duration-300"
+        [class.pt-[9rem]]="!isSearchActive()"
+        [class.pt-5]="isSearchActive()"
+        [class.pb-44]="!isSearchActive()"
+        [class.pb-24]="isSearchActive()"
       >
         @switch (activeView()) {
           @case ('search') {
@@ -39,9 +41,11 @@ import { SearchService } from './services/search.service';
       
       <footer class="fixed bottom-0 left-0 right-0 z-50 max-w-md mx-auto ios-blur border-t border-gray-200">
           @if (activeView() === 'search') {
-          <app-search-footer />
+            <app-search-footer />
           }
-          <app-nav (navChange)="activeView.set($event)" />
+          @if (!isSearchActive()) {
+            <app-nav (navChange)="activeView.set($event)" />
+          }
       </footer>
     </div>
   `
@@ -50,6 +54,8 @@ export class AppComponent {
   store = inject(StoreService);
   searchService = inject(SearchService);
   activeView = signal<'search' | 'questions' | 'settings'>('search');
+
+  isSearchActive = computed(() => this.activeView() === 'search' && !!this.searchService.displayQuery());
 
   activeViewTitle = computed(() => {
     switch(this.activeView()) {
