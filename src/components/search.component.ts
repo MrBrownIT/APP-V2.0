@@ -2,14 +2,14 @@
 import { Component, inject, signal, computed, OnDestroy, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import { CdkVirtualScrollViewport, CdkVirtualForOf } from '@angular/cdk/scrolling';
 import { StoreService } from '../services/store.service';
 import { Question } from '../models/types';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-search',
-  imports: [CommonModule, FormsModule, ScrollingModule],
+  imports: [CommonModule, FormsModule, CdkVirtualScrollViewport, CdkVirtualForOf],
   template: `
     <div class="min-h-screen">
       <!-- Scrollable content area -->
@@ -34,7 +34,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
         <div class="fixed inset-0 bg-white z-10 flex flex-col animate-in fade-in">
           
           <!-- Suggestions Header -->
-          <header class="p-5 pt-12 flex items-center justify-between border-b border-gray-100 shrink-0">
+          <header class="p-5 pt-12 flex items-center justify-between border-b border-gray-100 shrink-0 relative z-10 bg-white">
             <div class="flex items-center gap-3">
               <i class="fas fa-search text-gray-400"></i>
               <h2 class="font-bold text-gray-800">Risultati Ricerca</h2>
