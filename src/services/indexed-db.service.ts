@@ -79,6 +79,7 @@ export class IndexedDbService {
     const store = await this.getStore('readonly');
     const results: Question[] = [];
     const lowerQuery = query.toLowerCase().trim();
+    const searchTerms = lowerQuery.split(' ').filter(term => term.length > 0);
     const itemsToSkip = (page - 1) * limit;
     let skippedCount = 0;
 
@@ -94,7 +95,7 @@ export class IndexedDbService {
         }
         
         const question = cursor.value as Question & { text_lower: string };
-        const matchesQuery = !lowerQuery || question.text_lower.includes(lowerQuery);
+        const matchesQuery = !lowerQuery || searchTerms.every(term => question.text_lower.includes(term));
 
         if (matchesQuery) {
           if (skippedCount < itemsToSkip) {
@@ -119,6 +120,8 @@ export class IndexedDbService {
     const lowerQuery = query.toLowerCase().trim();
     if (!lowerQuery) return [];
 
+    const searchTerms = lowerQuery.split(' ').filter(term => term.length > 0);
+
     return new Promise((resolve, reject) => {
       const cursorRequest = store.index('text_lower').openCursor();
       
@@ -127,7 +130,7 @@ export class IndexedDbService {
         const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
         if (cursor) {
           const question = cursor.value as Question & { text_lower: string };
-          if (question.text_lower.includes(lowerQuery)) {
+          if (searchTerms.every(term => question.text_lower.includes(term))) {
             results.push(question);
           }
           if (results.length < limit) {
