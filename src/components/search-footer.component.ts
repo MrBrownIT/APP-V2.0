@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, inject, OnDestroy, ViewChild, ElementRef, AfterViewInit, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SearchService } from '../services/search.service';
@@ -11,6 +11,7 @@ import { SearchService } from '../services/search.service';
       <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-1 flex items-center transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
         <i class="fas fa-search ml-4 text-gray-300"></i>
         <input 
+          #searchInput
           type="text" 
           [ngModel]="searchService.displayQuery()" 
           (ngModelChange)="searchService.onQueryInput($event)"
@@ -32,9 +33,20 @@ import { SearchService } from '../services/search.service';
     </div>
   `
 })
-export class SearchFooterComponent implements OnDestroy {
+export class SearchFooterComponent implements OnDestroy, AfterViewInit {
   searchService = inject(SearchService);
-  
+  @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
+  isTop = input(false);
+
+  ngAfterViewInit() {
+    if (this.isTop()) {
+      // A small delay ensures the element is visible and transitions are complete
+      // before trying to focus, which is crucial on mobile devices to prevent
+      // race conditions with the virtual keyboard.
+      setTimeout(() => this.searchInput.nativeElement.focus(), 100);
+    }
+  }
+
   clearSearchAndScrollTop(): void {
     this.searchService.clearSearch();
     // Quando la ricerca viene cancellata, l'elenco dei risultati scompare,
