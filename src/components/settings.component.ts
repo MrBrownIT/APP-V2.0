@@ -114,7 +114,7 @@ import { PdfService } from '../services/pdf.service';
           Assistente AI
         </h3>
         <a 
-          href="gemini://" 
+          href="https://gemini.google.com/" 
           target="_blank" 
           rel="noopener noreferrer"
           class="group flex items-center justify-between bg-white rounded-[32px] p-7 shadow-sm border border-gray-100 hover:border-purple-200 hover:ring-2 hover:ring-purple-50 transition-all cursor-pointer"
