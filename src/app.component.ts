@@ -19,7 +19,7 @@ import { SearchService } from './services/search.service';
         <app-header [title]="activeViewTitle()" [subtitle]="activeViewSubtitle()" />
       } @else {
         <div class="fixed top-0 left-0 right-0 z-50 max-w-md mx-auto ios-blur border-b border-gray-200">
-           <app-search-footer />
+           <app-search-footer [isTop]="true" />
         </div>
       }
 
@@ -46,7 +46,7 @@ import { SearchService } from './services/search.service';
       
       <footer class="fixed bottom-0 left-0 right-0 z-50 max-w-md mx-auto ios-blur border-t border-gray-200">
           @if (activeView() === 'search' && !isSearchActive()) {
-            <app-search-footer />
+            <app-search-footer [isTop]="false" />
           }
           @if (!isSearchActive()) {
             <app-nav (navChange)="activeView.set($event)" />
