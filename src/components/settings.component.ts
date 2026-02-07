@@ -107,6 +107,26 @@ import { PdfService } from '../services/pdf.service';
         </label>
       </section>
 
+      <!-- Link a Gemini -->
+      <section class="space-y-4">
+        <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2">
+          <i class="fas fa-star text-purple-500"></i>
+          Assistente AI
+        </h3>
+        <a 
+          href="gemini://" 
+          target="_blank" 
+          rel="noopener noreferrer"
+          class="group flex items-center justify-between bg-white rounded-[32px] p-7 shadow-sm border border-gray-100 hover:border-purple-200 hover:ring-2 hover:ring-purple-50 transition-all cursor-pointer"
+        >
+          <div class="flex flex-col">
+            <span class="font-bold text-gray-800">Apri l'app Gemini</span>
+            <span class="text-xs text-gray-400 font-medium">Usa l'AI per risposte rapide.</span>
+          </div>
+          <i class="fas fa-arrow-up-right-from-square text-gray-300 group-hover:text-purple-500 transition-colors"></i>
+        </a>
+      </section>
+
       <!-- Utilities -->
       <section class="pt-4 border-t border-gray-100 space-y-4">
         <button (click)="store.exportQuestionsOnly()" class="w-full bg-white p-4 rounded-2xl border border-gray-100 flex items-center justify-center gap-3 active:bg-gray-50">
