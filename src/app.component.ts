@@ -17,14 +17,19 @@ import { SearchService } from './services/search.service';
     <div class="min-h-screen max-w-md mx-auto relative bg-[#f2f2f7]">
       @if (!isSearchActive()) {
         <app-header [title]="activeViewTitle()" [subtitle]="activeViewSubtitle()" />
+      } @else {
+        <div class="fixed top-0 left-0 right-0 z-50 max-w-md mx-auto ios-blur border-b border-gray-200">
+           <app-search-footer />
+        </div>
       }
 
       <main 
         class="transition-all duration-300"
         [class.pt-[9rem]]="!isSearchActive()"
-        [class.pt-5]="isSearchActive()"
-        [class.pb-44]="!isSearchActive()"
-        [class.pb-24]="isSearchActive()"
+        [class.pt-28]="isSearchActive()"
+        [class.pb-44]="!isSearchActive() && activeView() === 'search'"
+        [class.pb-24]="!isSearchActive() && activeView() !== 'search'"
+        [class.pb-5]="isSearchActive()"
       >
         @switch (activeView()) {
           @case ('search') {
@@ -40,7 +45,7 @@ import { SearchService } from './services/search.service';
       </main>
       
       <footer class="fixed bottom-0 left-0 right-0 z-50 max-w-md mx-auto ios-blur border-t border-gray-200">
-          @if (activeView() === 'search') {
+          @if (activeView() === 'search' && !isSearchActive()) {
             <app-search-footer />
           }
           @if (!isSearchActive()) {
