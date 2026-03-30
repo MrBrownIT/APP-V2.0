@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, effect } from '@angular/core';
+import { Injectable, signal, computed, effect, inject } from '@angular/core';
 import { Question } from '../models/types';
 import { IndexedDbService } from './indexed-db.service';
 
@@ -19,6 +19,8 @@ export class StoreService {
   private readonly SETTINGS_KEY = 'docubrain_settings_v3';
   private readonly MIGRATION_KEY = 'docubrain_migrated_to_idb_v1';
 
+  private dbService = inject(IndexedDbService);
+
   private state = signal<InMemoryState>({
     questionFiles: [],
     settings: {
@@ -27,7 +29,7 @@ export class StoreService {
     counts: { total: 0, pending: 0, answered: 0 }
   });
 
-  constructor(private dbService: IndexedDbService) {
+  constructor() {
     this.loadSettings();
 
     effect(() => {
@@ -156,8 +158,35 @@ export class StoreService {
   async importData(data: string | any) {
     try {
       const parsed = typeof data === 'string' ? JSON.parse(data) : data;
-      if (parsed.questions) {
-         await this.dbService.bulkAdd(parsed.questions);
+      if (parsed.questions && Array.isArray(parsed.questions)) {
+         const seenIds = new Set<string>();
+         const sanitizedQuestions = parsed.questions.map((q: any) => {
+           let id = q.id;
+           // Generate a new ID if missing or if it's a duplicate within this import batch
+           if (!id || seenIds.has(id)) {
+             id = crypto.randomUUID();
+           }
+           seenIds.add(id);
+
+           let answerStr = null;
+           if (Array.isArray(q.answer) && q.answer.length > 0) {
+             answerStr = q.answer.join('\n');
+           } else if (typeof q.answer === 'string' && q.answer.trim() !== '') {
+             answerStr = q.answer;
+           } else if (typeof q.correctAnswer === 'string' && q.correctAnswer.trim() !== '') {
+             answerStr = q.correctAnswer;
+           }
+
+           return {
+             ...q,
+             id,
+             text: q.text || '',
+             answer: answerStr,
+             status: answerStr ? 'answered' : 'pending',
+             lastUpdated: q.lastUpdated || Date.now()
+           };
+         });
+         await this.dbService.bulkAdd(sanitizedQuestions);
          await this.updateCounts();
       }
     } catch (e) { 
