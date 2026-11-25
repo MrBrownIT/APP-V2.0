@@ -1,0 +1,71 @@
+name: Deploy to FTP
+
+# A ogni push su main compila l'app Angular e carica la cartella dist/ sul server FTP.
+# Le credenziali NON stanno nella repo: vanno inserite in
+# Settings > Secrets and variables > Actions > New repository secret.
+#
+#   FTP_SERVER      (obbligatorio) es. ftp.tuodominio.it
+#   FTP_USERNAME    (obbligatorio)
+#   FTP_PASSWORD    (obbligatorio)
+#   FTP_SERVER_DIR  (facoltativo)  cartella remota, deve finire con "/", default ./
+#   FTP_PROTOCOL    (facoltativo)  ftps | ftp | ftps-legacy, default ftps
+#   FTP_PORT        (facoltativo)  default 21
+#
+# Se i tre secret obbligatori mancano, la build gira comunque ma il caricamento
+# viene saltato con un avviso (il workflow non fallisce).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ftp-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Check FTP secrets
+        id: ftp
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -n "$FTP_SERVER" ] && [ -n "$FTP_USERNAME" ] && [ -n "$FTP_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secret FTP_SERVER / FTP_USERNAME / FTP_PASSWORD mancanti: caricamento FTP saltato."
+          fi
+
+      - name: Upload dist/ via FTP
+        if: steps.ftp.outputs.ready == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ secrets.FTP_PROTOCOL || 'ftps' }}
+          port: ${{ secrets.FTP_PORT || '21' }}
+          local-dir: ./dist/
+          server-dir: ${{ secrets.FTP_SERVER_DIR || './' }}
