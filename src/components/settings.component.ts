@@ -165,15 +165,14 @@ export class SettingsComponent {
 
   async importFromRemote() {
     this.isRemoteSyncing.set(true);
-    const targetUrl = `http://cristianmarrone.altervista.org/backup-completo.json`;
 
-    // Utilizziamo allorigins con l'endpoint /raw per bypassare i controlli referer e 403
-    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+    // Il file è nella cartella public/ dell'app: viene servito dalla stessa origine, senza proxy
+    const localUrl = '/backup-completo.json';
 
-    // Riprova una volta dopo 3 secondi in caso di errore di rete o timeout del proxy (es. 522)
+    // Riprova una volta dopo 3 secondi in caso di errore
     const fetchWithRetry = async (url: string, retriesLeft = 1): Promise<Response> => {
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { cache: 'no-cache' });
         if (!res.ok && retriesLeft > 0) {
           await new Promise(resolve => setTimeout(resolve, 3000));
           return fetchWithRetry(url, retriesLeft - 1);
@@ -189,7 +188,7 @@ export class SettingsComponent {
     };
 
     try {
-      const response = await fetchWithRetry(proxyUrl);
+      const response = await fetchWithRetry(localUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
 
@@ -201,7 +200,7 @@ export class SettingsComponent {
       console.error('Errore sync:', e);
       alert(
         `Sincronizzazione non riuscita (${e?.message ?? 'errore sconosciuto'}).\n\n` +
-        `Riprova tra qualche minuto. Se il problema persiste, verifica che il file sia raggiungibile su Altervista.`
+        `Verifica che il file backup-completo.json sia presente nell'app.`
       );
     } finally {
       this.isRemoteSyncing.set(false);
