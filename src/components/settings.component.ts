@@ -166,8 +166,8 @@ export class SettingsComponent {
   async importFromRemote() {
     this.isRemoteSyncing.set(true);
 
-    // Il file è nella cartella public/ dell'app: viene servito dalla stessa origine, senza proxy
-    const localUrl = '/backup-completo.json';
+    // File servito da GitHub Raw: non dipende dal deploy di Vercel né dal proxy
+    const remoteUrl = 'https://raw.githubusercontent.com/MrBrownIT/app-v2.0/main/public/backup-completo.json';
 
     // Riprova una volta dopo 3 secondi in caso di errore
     const fetchWithRetry = async (url: string, retriesLeft = 1): Promise<Response> => {
@@ -188,7 +188,7 @@ export class SettingsComponent {
     };
 
     try {
-      const response = await fetchWithRetry(localUrl);
+      const response = await fetchWithRetry(remoteUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
 
@@ -200,7 +200,7 @@ export class SettingsComponent {
       console.error('Errore sync:', e);
       alert(
         `Sincronizzazione non riuscita (${e?.message ?? 'errore sconosciuto'}).\n\n` +
-        `Verifica che il file backup-completo.json sia presente nell'app.`
+        `Riprova tra qualche minuto.`
       );
     } finally {
       this.isRemoteSyncing.set(false);
